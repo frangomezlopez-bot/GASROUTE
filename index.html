@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GasRoute</title>
+<meta name="description" content="Planifica viajes en coche con GNC y gasolina: ruta, repostajes, coste y plan B.">
+<meta name="theme-color" content="#0a4da3"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GasRoute">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a4da3'/%3E%3Cpath d='M9 24V8h9v16zM18 13h4v8' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1526);--ink:light-dark(#10213a,#eaf1fb);--soft:light-dark(#51617a,#a5b5cc);--line:light-dark(#cfd8e6,#2b3d58);--field:light-dark(#fff,#13233b);--link:light-dark(#0a4da3,#8fc0ff);--sign:light-dark(#0a4da3,#0b3a7a);--yel:#ffd23f;--bad:light-dark(#b3201b,#ff9a90);--ok:light-dark(#176b3a,#7fd9a2)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}h1{font-size:28px;font-weight:800;line-height:1.05}h2{font-size:22px;line-height:1.2;margin-bottom:10px}h3{font-size:18px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:2px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);font-weight:600;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.55;cursor:default}
+input:not([type=checkbox]),select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:#0a4da3}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--soft)}label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px;color:var(--ink)}
+a{color:var(--link)}.soft{color:var(--soft);font-size:14px}.warn{color:var(--bad);font-weight:600}.good{color:var(--ok);font-weight:600}
+input[type=time],input[type^=datetime]{-webkit-appearance:none;appearance:none}
+[hidden]{display:none!important}
+#map{height:42svh;background:#dfe6ea;z-index:0}
+#panel{padding-bottom:env(safe-area-inset-bottom)}
+.band{padding:20px max(16px,env(safe-area-inset-left))}.hero{background:var(--sign);color:#fff}
+.hero label,.hero .soft{color:#fff}.hero label.chk{color:#fff}
+.hero input:not([type=checkbox]),.hero select{color:#10213a;background:#fff;color-scheme:light;border-color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px;align-items:end}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.place{position:relative;margin-top:10px}.place .in{display:flex;gap:8px}.place button{flex:none;background:none;border-color:#ffffff80;color:#fff;font-size:14px}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--field);color:var(--ink);border-radius:8px;box-shadow:0 6px 24px #0006;overflow:hidden}
+.sug button{display:block;width:100%;border:0;border-radius:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;font-weight:400;font-size:16px}.sug button.on,.sug button:hover{background:light-dark(#e5eefb,#1d3354)}
+#go{width:100%;margin-top:16px;background:var(--yel);border-color:var(--yel);color:#10213a;font-size:18px;font-weight:800}
+#msg{margin-top:10px;min-height:24px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}summary::before{content:"+";width:22px;font-weight:800}details[open]>summary::before{content:"–"}
+#routes{display:grid;gap:8px;margin-bottom:16px}
+#routes button{justify-content:space-between;gap:12px;text-align:left;line-height:1.3}#routes button span:last-child{text-align:right;flex:none;font-weight:400}
+#routes button[aria-pressed=true]{background:var(--sign);border-color:var(--sign);color:#fff}
+#head{font-size:28px;font-weight:800;line-height:1.1}
+#chart{display:block;width:100%;height:230px;margin-top:14px;background:var(--sign);border-radius:8px}#chart text{font-size:13px;fill:#fff}
+#stops{list-style:none;margin:16px 0 0;padding:0}#stops li{display:grid;grid-template-columns:40px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.no{width:36px;height:36px;border-radius:8px;background:var(--sign);color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px}
+.pin{background:#0a4da3;color:#fff;border:2px solid #fff;border-radius:8px;display:grid;place-items:center;font:800 15px Overpass,sans-serif;box-shadow:0 1px 5px #0008}.pin.back{background:#ffd23f;color:#10213a}.pin.end{border-radius:50%;background:#10213a}
+.leaflet-container{font:15px/1.45 Overpass,"Segoe UI",system-ui,sans-serif}.leaflet-popup-content{color:#10213a}.leaflet-popup-content .soft{color:#51617a}.leaflet-popup-content button,.leaflet-popup-content .btn{background:#fff;color:#10213a;border-color:#cfd8e6;margin:6px 4px 0 0;font-size:14px}
+@media(min-width:860px){body{display:grid;grid-template-columns:430px 1fr;height:100vh;overflow:hidden}#panel{order:-1;overflow-y:auto;height:100vh}#map{height:100vh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style></head><body>
+<div id="map" aria-label="Mapa de la ruta"></div>
+<main id="panel">
+<form id="form" autocomplete="off">
+<div class="band hero"><h1>GasRoute</h1>
+<div class="place"><label for="from">Origen</label><div class="in"><input id="from" placeholder="Dirección o lugar"><button type="button" data-here="1">Aquí</button></div><div class="sug" id="from-sug" hidden></div></div>
+<div class="place"><label for="to">Destino</label><div class="in"><input id="to" placeholder="Llanes, Benasque…"><button type="button" id="swap">Invertir</button></div><div class="sug" id="to-sug" hidden></div></div>
+<div class="grid" style="margin-top:12px">
+<label>Viaje<select id="c-trip"><option value="round">Ida y vuelta</option><option value="one">Solo ida</option></select></label>
+<label>Preferencia<select id="c-goal"><option value="balanced">La más equilibrada</option><option value="fast">La más rápida</option><option value="highway">Autopistas y autovías</option></select></label>
+</div><div class="grid" style="margin-top:12px;grid-template-columns:1fr"><label>Salida<input id="c-out" type="datetime-local"></label></div>
+<div class="grid" id="roundBox" style="margin-top:12px;grid-template-columns:repeat(3,1fr)">
+<label>Días allí<input id="c-days" type="number" inputmode="numeric" min="0" max="60"></label>
+<label>Km al día<input id="c-kmDay" type="number" inputmode="numeric" min="0" max="500"></label>
+<label>Hora vuelta<input id="c-back" type="time" value="10:00"></label></div>
+<button id="go">Calcular ruta y paradas</button><p id="msg" role="status"></p></div>
+<div class="band"><details><summary>Coche y costes</summary>
+<div class="acts" style="margin:4px 0 14px"><button type="button" data-use="4.64">Verano</button><button type="button" data-use="5.2">Invierno</button><button type="button" data-use="7.5">Exigente</button></div>
+<div class="grid">
+<label>GNC, kg/100 km<input id="c-use" type="number" inputmode="decimal" min="3" max="12" step="0.01" value="5.2"></label>
+<label>Extra por viento, carga o desnivel, %<input id="c-extra" type="number" inputmode="decimal" min="0" max="80" value="0"></label>
+<label>GNC en el dial, km<input id="c-g0" type="number" inputmode="numeric" min="0" max="700" value="500"></label>
+<label>Gasolina al salir, l<input id="c-l0" type="number" inputmode="decimal" min="0" max="11" step="0.5" value="11"></label>
+<label>Reserva de gasolina, km<input id="c-reserve" type="number" inputmode="numeric" min="0" max="90" value="30"></label>
+<label>Minutos por repostaje<input id="c-stopMin" type="number" inputmode="numeric" min="0" max="60" value="8"></label>
+<label>Valor del tiempo, €/min<input id="c-euroMin" type="number" inputmode="decimal" min="0" max="5" step="0.01" value="0.12"></label>
+<label>GNC en tu base, €/kg<input id="c-base" type="number" inputmode="decimal" min="0" max="10" step="0.01" value="1.10"></label>
+<label>Gasolina en tu base, €/l<input id="c-petrol" type="number" inputmode="decimal" min="0" max="10" step="0.01" value="1.50"></label>
+<label>Peaje estimado, €/km<input id="c-toll" type="number" inputmode="decimal" min="0" max="2" step="0.01" value="0.10"></label>
+<label>Factor de tiempo<input id="c-tf" type="number" inputmode="decimal" min="0.5" max="1.5" step="0.01" value="0.87"></label>
+</div>
+<p class="soft" style="margin-top:10px">El factor corrige los tiempos del servidor de rutas, más lentos que los de Google Maps. 0,87 sale de comparar Madrid–Llanes.</p>
+<label class="chk"><input type="checkbox" id="c-planB">Exigir alternativa en cada parada de GNC</label>
+</details></div>
+</form>
+<section id="res" class="band" hidden aria-live="polite"><h2>Rutas</h2><div id="routes"></div>
+<p id="head"></p><p id="sub" style="margin-top:6px"></p><svg id="chart" role="img" aria-label="Autonomía de GNC y gasolina durante el viaje"></svg>
+<ol id="stops"></ol><div class="acts" id="nav"></div>
+<details id="rej"><summary>Gasineras descartadas</summary><ul id="rejList" class="soft" style="padding-left:20px;margin:0"></ul></details></section>
+<footer class="band soft"><p id="data" role="status"></p>
+<div id="fileBox" hidden><label for="file">Archivo JSON del MITECO</label><input type="file" id="file" accept=".json,application/json"></div>
+<p style="margin-top:8px">Los horarios no tienen en cuenta festivos y un surtidor puede estar averiado. Confirma las paradas antes de salir. Toca el mapa para elegir origen o destino. Rutas de OSRM y OpenStreetMap.</p></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ===== Motor de cálculo. No depende del mapa ni de la red. =====
+   Autonomías en km. La Caddy gasta GNC primero y gasolina después.
+   Los tiempos son minutos desde el lunes a las 00:00. */
+const Engine = (() => {
+  const TANK_KG = 26, TANK_L = 11, GAS_KM = 100, EPS = 1e-6, WEEK = 10080;
+  const LIMIT_KM = 25, LIMIT_FAST = 30, LIMIT_SLOW = 15;
+  const DEFAULTS = { trip: 'round', goal: 'balanced', days: 0, kmDay: 0, t0: 540, back: '10:00', use: 5.2, extra: 0, g0: 500, l0: 11,
+    reserve: 30, euroMin: 0.12, stopMin: 8, base: 1.10, petrol: 1.50, tf: 0.87, toll: 0.10, planB: false };
+  const clock = s => { const [h, m] = String(s || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const range = c => TANK_KG / (c.use * (1 + c.extra / 100)) * 100;
+
+  // «L-V: 06:00-22:00; S: 07:00-14:00 y 16:00-20:00» → tramos semanales. null = horario desconocido
+  function parseHours(txt) {
+    const D = 'LMXJVSD', out = [];
+    for (const part of String(txt || '').toUpperCase().split(';')) {
+      const m = part.trim().match(/^([LMXJVSD])(?:\s*-\s*([LMXJVSD]))?\s*:\s*(.*)$/); if (!m) continue;
+      const a = D.indexOf(m[1]), b = m[2] ? D.indexOf(m[2]) : a, spans = [];
+      if (/24\s*H/.test(m[3])) spans.push([0, 1440]);
+      else for (const h of m[3].matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)) {
+        const x = h[1] * 60 + +h[2]; let y = h[3] * 60 + +h[4]; if (y <= x) y += 1440; spans.push([x, y]);
+      }
+      for (let d = a, n = 0; n < 7; d = (d + 1) % 7, n++) { spans.forEach(([x, y]) => out.push([d * 1440 + x, d * 1440 + y])); if (d === b) break; }
+    }
+    if (!out.length) return null;
+    out.sort((p, q) => p[0] - q[0]);
+    const r = []; for (const s of out) { const l = r[r.length - 1]; if (l && s[0] <= l[1] + 1) l[1] = Math.max(l[1], s[1]); else r.push([...s]); }
+    return r;
+  }
+  function openFor(h, t, len = 0) {
+    if (!h) return true;
+    t = ((t % WEEK) + WEEK) % WEEK;
+    return h.some(([a, b]) => b - a >= WEEK - 1 || [t, t + WEEK].some(x => x >= a && x + len <= b));
+  }
+
+  // Motivo de descarte de una estación en un sentido, o ''
+  function rejected(n, c) {
+    if (n.s.broken) return 'Marcada como averiada';
+    if (!(n.s.gnc > 0) && !(n.s.gas > 0)) return 'Sin precio publicado';
+    const dm = n.dm * c.tf, lim = n.fast ? LIMIT_FAST : LIMIT_SLOW;
+    if (n.dk > LIMIT_KM) return `Desvío de ${Math.round(n.dk)} km, por encima de ${LIMIT_KM}`;
+    if (dm > lim) return `Desvío de ${Math.round(dm)} min, por encima de ${lim}`;
+    return '';
+  }
+
+  // route = { out: {km, min, st:[{s,x,dk,dm,fast}]}, back: igual o null }
+  function plan(route, cfg, opts = {}) {
+    const c = { ...DEFAULTS, ...cfg }, legs = [route.out, c.trip === 'round' ? route.back : null];
+    const leaveT = (Math.floor(c.t0 / 1440) + c.days) * 1440 + clock(c.back);
+    const nodes = [{ type: 'start', x: 0, leg: 0 }];
+    legs.forEach((L, leg) => {
+      if (!L) return;
+      if (leg) nodes.push({ type: 'leave', x: 0, leg });
+      const t0 = leg ? leaveT : c.t0;
+      L.st.filter(n => !rejected(n, c)).sort((a, b) => a.x - b.x || (a.s.id < b.s.id ? -1 : 1))
+        .forEach(n => { const e = t0 + n.x / L.km * L.min * c.tf; nodes.push({ type: 'st', leg, s: n.s, x: Math.min(L.km, Math.max(0, n.x)), dk: Math.max(0, n.dk), dm: Math.max(0, n.dm) * c.tf, timed: !openFor(n.s.hours, e, 300) }); });
+      nodes.push({ type: leg ? 'end' : 'dest', x: L.km, leg });
+    });
+    const pace = legs.map(L => L ? L.min * c.tf / L.km : 0);
+    const G = range(c), kgKm = TANK_KG / G, lKm = TANK_L / GAS_KM;
+    const start = { g: Math.min(c.g0, G), p: Math.min(c.l0, TANK_L) / lKm };
+    const timedAfter = new Array(nodes.length).fill(false);
+    for (let i = nodes.length - 2; i >= 0; i--) timedAfter[i] = nodes[i + 1].type !== 'leave' && (!!nodes[i + 1].timed || timedAfter[i + 1]);
+
+    const credit = a => a.eur + (start.g - a.g) * kgKm * c.base + (start.p - a.p) * lKm * c.petrol;
+    const score = a => { const m = a.min[0] + a.min[1], e = credit(a); return (c.goal === 'fast' ? m + e * 1e-4 : e + m * c.euroMin) + a.n * 1e-6; };
+    function move(a, km, min, leg, ev = null) {
+      const g = Math.max(0, a.g - km), rest = km - (a.g - g), p = a.p - rest;
+      if (rest > EPS && p < c.reserve - EPS) return null;
+      const m = [a.min[0], a.min[1]]; m[leg] += min;
+      return { g, p, eur: a.eur, min: m, t: a.t + min, km: a.km + km, n: a.n, prev: a, ev };
+    }
+    // Conserva solo las situaciones que ninguna otra mejora en coste y combustible
+    function prune(list, byTime) {
+      for (const a of list) a.score = score(a);
+      list.sort((a, b) => a.score - b.score || b.g - a.g || b.p - a.p);
+      const groups = new Map();
+      for (const a of list) {
+        const k = byTime ? Math.floor(a.t / 10) : 0; let o = groups.get(k); if (!o) groups.set(k, o = []);
+        let ok = true; for (const b of o) if (b.g >= a.g - EPS && b.p >= a.p - EPS) { ok = false; break; }
+        if (ok) o.push(a);
+      }
+      return byTime ? [...groups.values()].flat() : groups.get(0) || [];
+    }
+    const trail = a => { const r = []; for (; a; a = a.prev) r.push(a); return r.reverse(); };
+    const memo = new Map();
+    // Plan B: ¿se puede seguir si el surtidor falla al llegar?
+    function fallback(i, at) {
+      const key = [i, Math.round(at.g * 2), Math.round(at.p * 2), Math.round(at.t / 5)].join();
+      if (memo.has(key)) return memo.get(key);
+      const n = nodes[i], b = move(at, n.dk / 2, n.dm / 2, n.leg); let r = false;
+      if (b) { b.prev = null; const f = search(i, b, true, n.s); if (f.ok) r = { next: trail(f.last).map(a => a.ev).filter(e => e && e.s)[0] || null }; }
+      memo.set(key, r); return r;
+    }
+    function search(from, init, inner, ban) {
+      let layer = [init];
+      for (let i = from + 1; i < nodes.length; i++) {
+        const n = nodes[i], px = nodes[i - 1].x, next = [];
+        for (const a of layer) {
+          let b;
+          if (n.type === 'leave') { b = move(a, c.days * c.kmDay, 0, 1, 'stay'); if (b) b.t = Math.max(b.t, leaveT); }
+          else b = move(a, n.x - px, (n.x - px) * pace[n.leg], n.leg);
+          if (!b) continue;
+          next.push(b);
+          if (!n.s || n.s === ban) continue;
+          const s = n.s, at = move(b, n.dk / 2, n.dm / 2, n.leg);
+          if (!at || !openFor(s.hours, at.t)) continue;
+          const gn = s.gnc > 0 && at.g < G - 1, ga = s.gas > 0 && at.p < GAS_KM - 1;
+          if (!gn && !ga || gn && opts.needB && !inner && !fallback(i, at)) continue;
+          for (const [fg, fp] of [[gn, false], [false, ga], [gn && ga, gn && ga]]) {
+            if (!fg && !fp) continue;
+            const kg = fg ? (G - at.g) * kgKm : 0, l = fp ? (GAS_KM - at.p) * lKm : 0, pay = kg * s.gnc + l * s.gas, m = [...at.min]; m[n.leg] += c.stopMin;
+            const full = { g: fg ? G : at.g, p: fp ? GAS_KM : at.p, eur: at.eur + pay, min: m, t: at.t + c.stopMin, km: at.km, n: at.n + 1, prev: at,
+              ev: { i, s, leg: n.leg, x: n.x, dk: n.dk, dm: n.dm, kg, l, pay, t: at.t, g: at.g, p: at.p, at } };
+            const o = move(full, n.dk / 2, n.dm / 2, n.leg); if (o) next.push(o);
+          }
+        }
+        if (!next.length) return { ok: false, leg: nodes[i - 1].leg, stay: n.type === 'leave', x: px, gap: n.type === 'leave' ? c.days * c.kmDay : n.x - px, far: Math.max(...layer.map(a => a.g + Math.max(0, a.p - c.reserve))) };
+        layer = prune(next, timedAfter[i]);
+      }
+      return { ok: true, last: layer.reduce((a, b) => b.score < a.score ? b : a) };
+    }
+    const res = search(0, { ...start, eur: 0, min: [0, 0], t: c.t0, km: 0, n: 0, prev: null, ev: null }, false);
+    if (!res.ok) return { ...res, G };
+    const path = trail(res.last), stops = path.filter(a => a.ev && a.ev.s).map(a => ({ ...a.ev, km: a.km }));
+    for (const s of stops) if (s.kg > 0) s.alt = fallback(s.i, s.at);
+    const toll = legs.reduce((a, L) => a + (L ? (L.tollKm || 0) * c.toll : 0), 0), leave = path.find(a => a.ev === 'stay');
+    const min = res.last.min[0] + res.last.min[1], fuel = credit(res.last);
+    return { ok: true, G, stops, minOut: res.last.min[0], minBack: res.last.min[1], min, fuel, toll, total: fuel + toll, km: res.last.km,
+      low: Math.min(...path.map(a => a.p)), dest: leave ? leave.prev.km : null, points: path.map(a => ({ km: a.km, g: a.g, p: a.p })) };
+  }
+  return { plan, rejected, range, parseHours, openFor, clock, DEFAULTS };
+})();
+
+/* ===== Aplicación: mapa, servicios externos e interfaz ===== */
+{
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const nf = (n, d = 0) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+const hm = m => { m = Math.round(m); return `${Math.floor(m / 60)} h ${m % 60} min`; };
+const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const when = t => { t = Math.round(t); return `${DAYS[Math.floor(t / 1440) % 7]} ${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('gasroute-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('gasroute-' + k, JSON.stringify(v)); } catch {} } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const COLORS = ['#0a4da3', '#b3401b', '#5b3a9e', '#176b3a'];
+
+/* --- Estado --- */
+const S = { from: null, to: null, stations: [], date: '', routes: [], sel: 0, plans: [], run: 0, broken: store.get('broken', {}) };
+
+/* --- Geometría --- */
+const RAD = Math.PI / 180;
+const dist = (a, b) => { const x = (b[1] - a[1]) * RAD * Math.cos((a[0] + b[0]) / 2 * RAD), y = (b[0] - a[0]) * RAD; return Math.hypot(x, y) * 6371; };
+const bearing = (a, b) => (Math.atan2((b[1] - a[1]) * Math.cos(a[0] * RAD), b[0] - a[0]) / RAD + 360) % 360;
+function decode(str) { const out = []; let i = 0, la = 0, lo = 0; const next = () => { let r = 0, s = 0, b; do { b = str.charCodeAt(i++) - 63; r += (b & 31) * 2 ** s; s += 5; } while (b >= 32); return r % 2 ? -(r + 1) / 2 : r / 2; }; while (i < str.length) { la += next(); lo += next(); out.push([la / 1e6, lo / 1e6]); } return out; }
+// Un punto por km aproximadamente, con su distancia desde el origen
+function sample(pts, km) {
+  const raw = [0]; for (let i = 1; i < pts.length; i++) raw.push(raw[i - 1] + dist(pts[i - 1], pts[i]));
+  const f = km / (raw[raw.length - 1] || 1), out = []; let last = -9;
+  pts.forEach((p, i) => { const x = raw[i] * f; if (x - last >= 1 || i === pts.length - 1) { out.push({ p, x }); last = x; } });
+  return out;
+}
+const nearest = (sm, p) => { let b = 0, d = 1e9; for (let i = 0; i < sm.length; i++) { const q = dist(sm[i].p, p); if (q < d) { d = q; b = i; } } return { i: b, d, x: sm[b].x }; };
+const at = (sm, x) => { x = Math.max(0, x); return sm.find(q => q.x >= x) || sm[sm.length - 1]; };
+const overlap = (a, b) => { let n = 0, t = 0; for (let i = 0; i < a.length; i += 4) { t++; for (let j = 0; j < b.length; j += 2) if (dist(a[i].p, b[j].p) < 2) { n++; break; } } return n / t; };
+
+/* --- Rutas: servidores OSRM públicos, como mucho una consulta por segundo --- */
+const HOSTS = ['https://router.project-osrm.org', 'https://routing.openstreetmap.de/routed-car'];
+let queue = Promise.resolve(), lastCall = 0;
+function osrm(path) {
+  const job = queue.then(async () => {
+    let err;
+    for (const h of HOSTS) {
+      await sleep(Math.max(0, lastCall + 1100 - Date.now())); lastCall = Date.now();
+      try { const r = await fetch(h + path, { signal: AbortSignal.timeout(25000) }), j = await r.json(); if (j.code === 'Ok') return j; err = new Error(j.code === 'NoRoute' ? 'No hay carretera entre esos puntos.' : 'El servidor de rutas no ha respondido bien.'); }
+      catch { err = new Error('No se puede conectar con el servidor de rutas. Prueba de nuevo en un minuto.'); }
+    }
+    throw err;
+  });
+  queue = job.catch(() => {}); return job;
+}
+const ll = p => `${p[1].toFixed(6)},${p[0].toFixed(6)}`;
+function leg(r) {
+  const pts = decode(r.geometry), km = r.distance / 1000, L = { km, min: r.duration / 60, pts, sm: sample(pts, km), st: [], fastKm: 0, tollKm: 0 };
+  for (const l of r.legs) for (const s of l.steps || []) { const c = (s.intersections || []).map(i => i.classes || []), n = c.length || 1; L.fastKm += s.distance / 1000 * c.filter(x => x.includes('motorway')).length / n; L.tollKm += s.distance / 1000 * c.filter(x => x.includes('toll')).length / n; }
+  return L;
+}
+async function route(pts, alt, bear) {
+  const j = await osrm(`/route/v1/driving/${pts.map(ll).join(';')}?overview=full&geometries=polyline6&steps=true&alternatives=${alt ? 3 : 'false'}` + (bear ? `&continue_straight=true&bearings=${bear.map(b => b == null ? '' : Math.round(b) + ',50').join(';')}` : ''));
+  return j.routes.map(leg);
+}
+
+/* --- Ciudades para nombrar rutas y buscar alternativas --- */
+const CITY = 'Madrid 40.42 -3.70|Barcelona 41.39 2.17|Valencia 39.47 -0.38|Sevilla 37.39 -5.98|Zaragoza 41.65 -0.88|Málaga 36.72 -4.42|Murcia 37.98 -1.13|Bilbao 43.26 -2.93|Alicante 38.35 -0.48|Córdoba 37.89 -4.78|Valladolid 41.65 -4.73|Vigo 42.23 -8.72|Gijón 43.53 -5.66|A Coruña 43.36 -8.41|Granada 37.18 -3.60|Vitoria 42.85 -2.67|Oviedo 43.36 -5.85|Pamplona 42.81 -1.65|Almería 36.84 -2.46|San Sebastián 43.32 -1.98|Burgos 42.34 -3.70|Santander 43.46 -3.81|Albacete 38.99 -1.86|Logroño 42.47 -2.45|Badajoz 38.88 -6.97|Salamanca 40.97 -5.66|Huelva 37.26 -6.94|Lleida 41.62 0.62|Tarragona 41.12 1.25|León 42.60 -5.57|Cádiz 36.53 -6.29|Jaén 37.77 -3.79|Ourense 42.34 -7.86|Girona 41.98 2.82|Lugo 43.01 -7.56|Cáceres 39.47 -6.37|Guadalajara 40.63 -3.16|Toledo 39.86 -4.02|Pontevedra 42.43 -8.64|Palencia 42.01 -4.53|Ciudad Real 38.99 -3.93|Zamora 41.50 -5.75|Ávila 40.66 -4.70|Cuenca 40.07 -2.13|Huesca 42.14 -0.41|Segovia 40.95 -4.12|Soria 41.76 -2.47|Teruel 40.34 -1.11|Mérida 38.92 -6.34|Ponferrada 42.55 -6.60|Santiago 42.88 -8.54|Torrelavega 43.35 -4.05|Osorno 42.41 -4.36|Benavente 42.00 -5.68|Aranda de Duero 41.67 -3.69|Tudela 42.06 -1.60|Barbastro 42.04 0.13|Manzanares 39.00 -3.37|Bailén 38.10 -3.78|Castellón 39.99 -0.04'.split('|').map(s => { const m = s.match(/^(.*) (\S+) (\S+)$/); return { name: m[1], p: [+m[2], +m[3]] }; });
+
+function label(routes) {
+  const near = routes.map(r => CITY.filter(c => { const n = nearest(r.out.sm, c.p); return n.d < 9 && n.x > 30 && n.x < r.out.km - 20; }));
+  routes.forEach((r, i) => {
+    const own = near[i].filter(c => routes.length === 1 || !near.every(n => n.includes(c))), pick = (own.length ? own : near[i]).slice(0, 2);
+    if (r.via && own.includes(r.via) && !pick.includes(r.via)) pick[pick.length - 1] = r.via;
+    pick.sort((a, b) => nearest(r.out.sm, a.p).x - nearest(r.out.sm, b.p).x);
+    r.name = pick.length ? 'Por ' + pick.map(c => c.name).join(' y ') : i ? `Alternativa ${i}` : 'Ruta directa';
+  });
+}
+
+async function findRoutes(from, to, round, step) {
+  step('Buscando rutas de ida');
+  const outs = await route([from, to], true), R = [];
+  for (const o of outs) if (R.length < 3 && !R.some(r => overlap(o.sm, r.out.sm) > .8)) R.push({ out: o, back: null, via: null });
+  let backs = [];
+  if (round) { step('Buscando rutas de vuelta'); backs = await route([to, from], true); for (const r of R) r.back = backs.map(b => [overlap(r.out.sm, b.sm), b]).sort((a, b) => b[0] - a[0])[0][1]; }
+  // Alternativas por otras ciudades, sin entrar en ellas
+  if (R.length < 3 && dist(from, to) > 120) try {
+    step('Buscando rutas alternativas');
+    const all = [from, to, ...CITY.map(c => c.p)], t = await osrm(`/table/v1/driving/${all.map(ll).join(';')}?annotations=duration&sources=0;1`), direct = t.durations[0][1], air = dist(from, to);
+    const cand = CITY.map((c, i) => ({ c, r: (t.durations[0][i + 2] + t.durations[1][i + 2]) / direct })).filter(q => q.r < 1.22 && dist(q.c.p, from) > air * .18 && dist(q.c.p, to) > air * .12 && !R.some(r => nearest(r.out.sm, q.c.p).d < 14)).sort((a, b) => a.r - b.r);
+    let tries = 0;
+    for (const { c } of cand) {
+      if (R.length >= 3 || tries >= 3) break;
+      if (R.some(r => nearest(r.out.sm, c.p).d < 14)) continue;
+      tries++; step(`Probando por ${c.name}`);
+      const [w] = await route([from, c.p, to]), n = nearest(w.sm, c.p), a = at(w.sm, n.x - 18), b = at(w.sm, n.x + 18), a2 = at(w.sm, n.x - 16), b2 = at(w.sm, n.x + 20);
+      if (!(a.x > 5 && b2.x < w.km - 5)) continue;
+      const h1 = bearing(a.p, a2.p), h2 = bearing(b.p, b2.p), [o] = await route([from, a.p, b.p, to], false, [null, h1, h2, null]);
+      if (o.min > R[0].out.min * 1.25 || R.some(r => overlap(o.sm, r.out.sm) > .75)) continue;
+      const q = { out: o, back: null, via: c };
+      if (round) { const [k] = await route([to, b.p, a.p, from], false, [null, (h2 + 180) % 360, (h1 + 180) % 360, null]); q.back = k; }
+      R.push(q);
+    }
+  } catch { /* sin alternativas extra se sigue con las que haya */ }
+  label(R); return R;
+}
+
+/* --- Desvíos reales por carretera --- */
+async function detours(L) {
+  if (L.done) return;
+  const box = L.sm.reduce((b, q) => [Math.min(b[0], q.p[0]), Math.max(b[1], q.p[0]), Math.min(b[2], q.p[1]), Math.max(b[3], q.p[1])], [90, -90, 180, -180]);
+  const cng = [], bins = new Map();
+  for (const s of S.stations) {
+    if (s.p[0] < box[0] - .15 || s.p[0] > box[1] + .15 || s.p[1] < box[2] - .2 || s.p[1] > box[3] + .2) continue;
+    const n = nearest(L.sm, s.p);
+    if (s.gnc > 0 && n.d <= 13) cng.push({ s, x: n.x, d: n.d });
+    else if (s.gas > 0 && n.d <= 3) { const k = Math.floor(n.x / 20), v = s.gas + n.d * .03 + (Engine.openFor(s.hours, 0, 0) && s.hours && s.hours[0][1] - s.hours[0][0] >= 10079 ? 0 : .03), o = bins.get(k); if (!o || v < o.v) bins.set(k, { s, x: n.x, d: n.d, v }); }
+  }
+  const list = [...cng.sort((a, b) => a.d - b.d).slice(0, 60), ...bins.values()], st = [];
+  for (let i = 0; i < list.length; i += 30) {
+    const c = list.slice(i, i + 30), n = c.length, A = c.map(q => at(L.sm, q.x - 10)), B = c.map(q => at(L.sm, q.x + 10));
+    const ix = (a, b) => Array.from({ length: b - a }, (_, k) => a + k).join(';');
+    const t = await osrm(`/table/v1/driving/${[...A.map(q => q.p), ...c.map(q => q.s.p), ...B.map(q => q.p)].map(ll).join(';')}?annotations=duration,distance&sources=${ix(0, 2 * n)}&destinations=${ix(n, 3 * n)}`);
+    c.forEach((q, k) => {
+      const f = (m, u) => m[k][k] == null || m[n + k][n + k] == null || m[k][n + k] == null ? null : Math.max(0, (m[k][k] + m[n + k][n + k] - m[k][n + k]) / u);
+      const dk = f(t.distances, 1000), dm = f(t.durations, 60); if (dk == null) return;
+      const kmh = t.distances[k][n + k] / 1000 / (t.durations[k][n + k] / 3600);
+      st.push({ s: q.s, x: q.x, dk, dm, fast: kmh >= 85 });
+    });
+  }
+  L.st = st; L.done = true;
+}
+
+/* --- Estaciones y precios del MITECO, con copia local --- */
+const MITECO = ['https://sedeaplicaciones.minetur.gob.es', 'https://energia.serviciosmin.gob.es'].map(h => h + '/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/');
+const db = mode => new Promise((ok, no) => { const r = indexedDB.open('gasroute', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = no; r.onsuccess = () => ok(r.result.transaction('kv', mode).objectStore('kv')); });
+const dbGet = async k => { try { const o = await db('readonly'); return await new Promise((ok, no) => { const r = o.get(k); r.onsuccess = () => ok(r.result); r.onerror = no; }); } catch { return null; } };
+const dbSet = async (k, v) => { try { (await db('readwrite')).put(v, k); } catch {} };
+const dec = v => { const n = parseFloat(String(v || '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+function parseMiteco(j) {
+  if (!j || !Array.isArray(j.ListaEESSPrecio)) throw new Error('formato');
+  const list = [];
+  for (const e of j.ListaEESSPrecio) {
+    const gnc = dec(e['Precio Gas Natural Comprimido']), gas = dec(e['Precio Gasolina 95 E5']) || dec(e['Precio Gasolina 95 E10']), p = [dec(e.Latitud), dec(e['Longitud (WGS84)'])];
+    if (!(gnc > 0 || gas > 0) || !p[0] || (e['Tipo Venta'] && e['Tipo Venta'] !== 'P')) continue;
+    list.push([String(e.IDEESS), String(e['Rótulo'] || 'Estación').trim(), String(e.Municipio || e.Localidad || '').trim(), String(e['Dirección'] || '').trim(), String(e.Horario || '').trim(), p[0], p[1], gnc, gas]);
+  }
+  if (!list.length) throw new Error('vacío');
+  return { at: Date.now(), date: String(j.Fecha || ''), list };
+}
+function useStations(d) {
+  S.stations = d.list.map(a => ({ id: a[0], name: `${a[1]}, ${a[2]}`, dir: a[3], hoursTxt: a[4], hours: Engine.parseHours(a[4]), p: [a[5], a[6]], gnc: a[7], gas: a[8], broken: !!S.broken[a[0]] }));
+  S.date = d.date; S.dataAt = d.at; for (const r of S.routes) for (const L of [r.out, r.back]) if (L) L.done = false;
+  const old = Date.now() - d.at > 864e5;
+  $('data').innerHTML = `${nf(S.stations.filter(s => s.gnc > 0).length)} gasineras y ${nf(S.stations.filter(s => s.gas > 0).length)} gasolineras. Precios del MITECO${d.date ? ` (${esc(d.date)})` : ''}.` + (old ? ' <b>Copia de hace más de un día.</b>' : '');
+  drawStations();
+}
+let loading = null;
+function loadStations() {
+  return loading ||= (async () => {
+    const c = await dbGet('miteco'); if (c) useStations(c);
+    if (c && Date.now() - c.at < 6 * 36e5) return;
+    if (!c) $('data').textContent = 'Descargando estaciones y precios…';
+    for (const u of MITECO) try { const r = await fetch(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(60000) }), d = parseMiteco(await r.json()); useStations(d); await dbSet('miteco', d); return; } catch {}
+    if (!c) { $('data').innerHTML = '<span class="warn">No se han podido descargar las estaciones del MITECO.</span> Prueba más tarde o carga el archivo JSON a mano.'; $('fileBox').hidden = false; }
+    else $('data').innerHTML += ' <span class="warn">No se ha podido actualizar.</span>';
+  })().finally(() => { loading = null; });
+}
+
+/* --- Mapa --- */
+let map = null, gStations, gRoutes, gStops;
+const pin = (t, cls = '') => L.divIcon({ className: 'pin ' + cls, html: esc(t), iconSize: [30, 30] });
+function initMap() {
+  if (!window.L) { $('map').innerHTML = '<p style="padding:20px;color:#10213a">No se ha podido cargar el mapa. El cálculo sigue funcionando.</p>'; return; }
+  map = L.map('map', { preferCanvas: true, zoomSnap: .5 }).setView([40.2, -3.7], 5.5);
+  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+  const ign = L.tileLayer('https://www.ign.es/wmts/ign-base?layer=IGNBaseTodo&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}', { maxZoom: 19, attribution: 'IGN España, rutas de OpenStreetMap' });
+  osm.addTo(map); let bad = 0; osm.on('tileerror', () => { if (++bad === 6 && map.hasLayer(osm)) { map.removeLayer(osm); ign.addTo(map); } });
+  gRoutes = L.layerGroup().addTo(map); gStations = L.layerGroup().addTo(map); gStops = L.layerGroup().addTo(map);
+  L.control.layers({ OpenStreetMap: osm, 'IGN España': ign }, { Gasineras: gStations }).addTo(map); L.control.scale({ imperial: false }).addTo(map);
+  map.on('click', e => { const p = [e.latlng.lat, e.latlng.lng]; S.click = p; L.popup().setLatLng(e.latlng).setContent('<button data-pick="from">Salir de aquí</button><button data-pick="to">Ir aquí</button>').openOn(map); });
+  new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+}
+const popup = (s, extra = '') => `<b>${esc(s.name)}</b><br>${esc(s.dir)}<br>${s.gnc > 0 ? `GNC ${nf(s.gnc, 3)} €/kg` : ''}${s.gnc > 0 && s.gas > 0 ? ', ' : ''}${s.gas > 0 ? `gasolina 95 ${nf(s.gas, 3)} €/l` : ''}<br><span class="soft">${s.hoursTxt ? esc(s.hoursTxt) : 'Horario no publicado'}</span>${extra}<br><button data-broken="${esc(s.id)}">${s.broken ? 'Ya funciona' : 'Marcar averiada'}</button><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${s.p}">Google Maps</a>`;
+function drawStations() {
+  if (!map) return; gStations.clearLayers();
+  const R = S.routes[S.sel], c = cfg();
+  for (const s of S.stations) if (s.gnc > 0) {
+    const n = R && [R.out, R.back].flatMap(q => q ? q.st : []).find(n => n.s === s), why = n && Engine.rejected(n, c);
+    L.circleMarker(s.p, { radius: n ? 8 : 6, weight: 2, color: '#fff', fillColor: s.broken ? '#b3201b' : n && !why ? '#1f8fe0' : '#51617a', fillOpacity: 1 })
+      .bindPopup(() => popup(s, n ? `<br>${why ? `<span class="warn">Descartada: ${esc(why)}</span>` : `Desvío de ${nf(n.dk)} km y ${nf(n.dm * c.tf)} min`}` : '')).addTo(gStations);
+  }
+}
+function drawRoutes(fit) {
+  if (!map) return; gRoutes.clearLayers(); gStops.clearLayers();
+  const line = (r, i, on) => { L.polyline(r.out.pts, { color: '#fff', weight: on ? 9 : 6, interactive: false }).addTo(gRoutes); L.polyline(r.out.pts, { color: on ? COLORS[0] : '#7d8ba0', weight: on ? 5 : 4 }).on('click', e => { L.DomEvent.stopPropagation(e); select(i); }).addTo(gRoutes); if (on && r.back && overlap(r.back.sm, r.out.sm) < .97) L.polyline(r.back.pts, { color: '#e09b00', weight: 4, dashArray: '8 8', interactive: false }).addTo(gRoutes); };
+  S.routes.forEach((r, i) => i !== S.sel && line(r, i, false)); const R = S.routes[S.sel]; if (R) line(R, S.sel, true);
+  if (S.from) L.marker(S.from.p, { icon: pin('A', 'end') }).addTo(gStops); if (S.to) L.marker(S.to.p, { icon: pin('B', 'end') }).addTo(gStops);
+  const P = S.plans[S.sel]; if (P && P.ok) P.stops.forEach((s, i) => L.marker(s.s.p, { icon: pin(i + 1, s.leg ? 'back' : ''), zIndexOffset: 500 }).bindPopup(() => popup(s.s)).addTo(gStops));
+  if (fit) { const b = R ? L.latLngBounds(S.routes.flatMap(r => r.out.pts)) : S.from && S.to ? L.latLngBounds([S.from.p, S.to.p]) : null; if (b) map.fitBounds(b, { padding: [24, 24] }); else { const q = S.from || S.to; if (q) map.setView(q.p, 9); } }
+}
+
+/* --- Ajustes --- */
+const FIELDS = ['trip', 'goal', 'days', 'kmDay', 'back', 'use', 'extra', 'g0', 'l0', 'reserve', 'euroMin', 'stopMin', 'base', 'petrol', 'tf', 'toll', 'planB'];
+function cfg() {
+  const c = { ...Engine.DEFAULTS };
+  for (const k of FIELDS) { const e = $('c-' + k); if (e.type === 'checkbox') c[k] = e.checked; else if (e.type === 'number') { const v = parseFloat(e.value); if (Number.isFinite(v)) c[k] = Math.min(+e.max, Math.max(+e.min, v)); else if (k === 'days' || k === 'kmDay') c[k] = 0; } else if (e.value) c[k] = e.value; }
+  const d = new Date($('c-out').value); if (!isNaN(d)) c.t0 = (d.getDay() + 6) % 7 * 1440 + d.getHours() * 60 + d.getMinutes();
+  return c;
+}
+const saveForm = () => store.set('form', { f: Object.fromEntries(FIELDS.map(k => [k, $('c-' + k).type === 'checkbox' ? $('c-' + k).checked : $('c-' + k).value])), from: S.from, to: S.to });
+
+/* --- Resultados --- */
+const word = n => n ? `${n} ${n === 1 ? 'parada' : 'paradas'}` : 'sin paradas';
+const rank = (r, p, c) => !p.ok ? 1e9 : c.goal === 'fast' ? p.min : p.total + p.min * c.euroMin + (c.goal === 'highway' ? [r.out, r.back].reduce((a, q) => a + (q ? Math.max(0, q.km - q.fastKm) * .15 : 0), 0) : 0);
+function calc(pick, fit) {
+  const c = cfg(); if (!S.routes.length) return;
+  S.plans = S.routes.map(r => Engine.plan(r, c, { needB: c.planB }));
+  if (pick) S.sel = S.routes.map((r, i) => [rank(r, S.plans[i], c), i]).sort((a, b) => a[0] - b[0])[0][1];
+  show(); drawRoutes(fit); drawStations();
+}
+function select(i) { S.sel = i; show(); drawRoutes(); drawStations(); }
+function show() {
+  const c = cfg(), P = S.plans[S.sel], R = S.routes[S.sel], best = Math.min(...S.plans.filter(p => p.ok).map(p => p.min));
+  $('res').hidden = false;
+  $('routes').innerHTML = S.routes.map((r, i) => { const p = S.plans[i], x = p.ok ? p.min - best : 0; return `<button data-r="${i}" aria-pressed="${i === S.sel}"><span>${esc(r.name)}</span><span>${p.ok ? `${hm(p.min)}, ${nf(p.total)} €<br>${word(p.stops.length)}${x > 10 ? `, ${nf(x)} min más` : ''}` : 'No viable'}</span></button>`; }).join('');
+  if (P.ok) {
+    $('head').textContent = `${P.stops.length ? word(P.stops.length) : 'Sin paradas'}, ${hm(P.min)} y ${nf(P.total, 2)} €`;
+    const fk = R.out.fastKm / R.out.km * 100;
+    $('sub').textContent = (R.back && c.trip === 'round' ? `Ida ${hm(P.minOut)}, vuelta ${hm(P.minBack)}. ` : '') + `${nf(P.km)} km en total, ${nf(fk)} % de la ida por autovía o autopista. ` + (P.toll > .5 ? `Incluye unos ${nf(P.toll)} € de peaje estimado. ` : '') + `La gasolina no baja de ${nf(P.low)} km de autonomía. Tiempos sin tráfico.`;
+    $('stops').innerHTML = P.stops.map((s, i) => {
+      const f = [s.kg ? `${nf(s.kg, 1)} kg de GNC` : '', s.l ? `${nf(s.l, 1)} l de gasolina` : ''].filter(Boolean).join(' y '), a = s.alt;
+      const alt = !s.kg ? '' : a ? `<div class="good">Si falla: ${a.next ? `sigue hasta ${esc(a.next.s.name)} (${a.next.kg ? 'GNC' : 'gasolina'}${a.next.leg !== s.leg ? ', a la vuelta' : ''})` : 'llegas sin repostar'}</div>` : '<div class="warn">Si falla: no hay alternativa. Llama antes de salir.</div>';
+      return `<li><span class="no">${i + 1}</span><div><div class="row"><h3>${esc(s.s.name)}</h3><b>${nf(s.pay, 2)} €</b></div><div>${s.leg ? 'Vuelta' : 'Ida'}, ${when(s.t)}. ${f}.</div><div class="soft">Desvío de ${nf(s.dk)} km y ${nf(s.dm)} min. Llegas con ${nf(s.g)} km de GNC y ${nf(s.p)} km de gasolina.</div>${s.s.hours ? '' : '<div class="warn">Horario no publicado: compruébalo.</div>'}${alt}<div class="acts"><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s.s.p}&navigate=yes">Waze</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${s.s.p}&travelmode=driving">Google Maps</a><button data-broken="${esc(s.s.id)}">Averiada</button></div></div></li>`; }).join('');
+    const link = (leg, a, b) => { const w = P.stops.filter(s => s.leg === leg).map(s => s.s.p.join()); return `https://www.google.com/maps/dir/?api=1&origin=${a.p}&destination=${b.p}&travelmode=driving` + (w.length ? `&waypoints=${encodeURIComponent(w.slice(0, 9).join('|'))}` : ''); };
+    $('nav').innerHTML = `<a class="btn" target="_blank" rel="noopener" href="${link(0, S.from, S.to)}">Ida en Google Maps</a>` + (R.back && c.trip === 'round' ? `<a class="btn" target="_blank" rel="noopener" href="${link(1, S.to, S.from)}">Vuelta en Google Maps</a>` : '');
+  } else {
+    $('head').textContent = 'No hay un plan viable';
+    $('sub').textContent = `${P.stay ? 'En destino' : P.leg ? 'En la vuelta' : 'En la ida'}, desde el km ${nf(P.x)} hay ${nf(P.gap)} km hasta el siguiente punto y como mucho quedan ${nf(P.far)} km utilizables. ` + (c.planB && Engine.plan(R, c).ok ? 'Sí hay plan si aceptas paradas sin alternativa.' : 'Prueba otra ruta, otra hora de salida o más combustible al salir.');
+    $('stops').innerHTML = ''; $('nav').innerHTML = '';
+  }
+  const cng = new Map(); for (const q of [R.out, c.trip === 'round' ? R.back : null]) if (q) for (const n of q.st) if (n.s.gnc > 0) { const w = Engine.rejected(n, c); if (w && !cng.has(n.s)) cng.set(n.s, w); }
+  $('rej').hidden = !cng.size; $('rejList').innerHTML = [...cng].map(([s, w]) => `<li>${esc(s.name)}: ${esc(w)}${s.broken ? ` <button data-broken="${esc(s.id)}">Ya funciona</button>` : ''}</li>`).join('');
+  chart();
+}
+function chart() {
+  const v = $('chart'), W = v.clientWidth, H = 230, P = S.plans[S.sel]; v.style.display = P && P.ok ? '' : 'none'; if (!W || !P || !P.ok) return;
+  v.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const l = 42, B = 26, T = 36, max = P.G + 100, x = k => l + k / P.km * (W - l - 12), y = q => H - B - q / max * (H - B - T), pts = [], r = cfg().reserve;
+  P.points.forEach((p, i) => { const a = P.points[i - 1]; if (a && a.g > 0 && p.g === 0 && p.p < a.p) pts.push({ km: a.km + a.g, g: 0, p: a.p }); pts.push(p); });
+  const area = (hi, lo) => 'M' + pts.map(p => x(p.km) + ' ' + y(hi(p))).join('L') + 'L' + [...pts].reverse().map(p => x(p.km) + ' ' + y(lo(p))).join('L') + 'Z';
+  let h = ''; for (let q = 200; q < max; q += 200) h += `<line x1="${l}" x2="${W - 12}" y1="${y(q)}" y2="${y(q)}" stroke="#ffffff40"/><text x="10" y="${y(q) + 4}">${q}</text>`;
+  h += `<path d="${area(p => p.g + p.p, p => p.p)}" fill="#a9d2ff"/><path d="${area(p => p.p, () => 0)}" fill="#ffd23f"/><line x1="${l}" x2="${W - 12}" y1="${y(r)}" y2="${y(r)}" stroke="#b3201b" stroke-width="2" stroke-dasharray="5 4"/>`;
+  h += `<text x="10" y="18">km de autonomía</text><text x="${l + 8}" y="${y(100) - 8}" style="fill:#0a2f66;font-weight:600">GNC</text><text x="${l + 8}" y="${y(62)}" style="fill:#3a2c00;font-weight:600">Gasolina</text>`;
+  if (P.dest != null) h += `<line x1="${x(P.dest)}" x2="${x(P.dest)}" y1="${T}" y2="${H - B}" stroke="#0a2f66" stroke-width="2"/><text x="${x(P.dest)}" y="${H - 8}" text-anchor="middle">Destino</text>`;
+  P.stops.forEach((s, i) => { const X = x(s.km); h += `<line x1="${X}" x2="${X}" y1="${T - 4}" y2="${H - B}" stroke="#fff" stroke-dasharray="2 3"/><circle cx="${X}" cy="${T - 12}" r="11" fill="#fff"/><text x="${X}" y="${T - 7}" text-anchor="middle" style="fill:#0a3f88;font-weight:800">${i + 1}</text>`; });
+  v.innerHTML = h + `<text x="${l}" y="${H - 8}">Salida</text><text x="${W - 12}" y="${H - 8}" text-anchor="end">${nf(P.km)} km</text>`;
+}
+
+/* --- Buscador de lugares --- */
+async function geocode(q) {
+  const box = '-9.6,35.8,4.6,44'; let j;
+  try {
+    j = await (await fetch(`https://photon.komoot.io/api/?limit=6&bbox=${box}&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(8000) })).json();
+    const r = j.features.map(f => { const a = f.properties; return { name: [...new Set([a.name || [a.street, a.housenumber].filter(Boolean).join(' '), a.city, a.state].filter(Boolean))].join(', '), p: [f.geometry.coordinates[1], f.geometry.coordinates[0]] }; });
+    if (r.length) return r;
+  } catch {}
+  j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=es&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(8000) })).json();
+  return j.map(f => ({ name: f.display_name.split(', ').slice(0, 3).join(', '), p: [+f.lat, +f.lon] }));
+}
+function setPlace(k, pl) { S[k] = pl; $(k).value = pl ? pl.name : ''; $(k + '-sug').hidden = true; S.run++; S.routes = []; S.plans = []; $('res').hidden = true; $('go').disabled = false; saveForm(); drawRoutes(true); drawStations(); }
+for (const k of ['from', 'to']) {
+  let timer, list = [], on = -1, seq = 0; const box = $(k + '-sug'), inp = $(k);
+  const paint = () => { box.innerHTML = list.map((q, i) => `<button type="button" data-i="${i}" class="${i === on ? 'on' : ''}">${esc(q.name)}</button>`).join('') || '<button type="button" disabled>Sin resultados</button>'; box.hidden = false; };
+  inp.addEventListener('input', () => { S[k] = null; clearTimeout(timer); const q = inp.value.trim(), me = ++seq; if (q.length < 3) { box.hidden = true; return; } timer = setTimeout(async () => { try { const r = await geocode(q); if (me === seq) { list = r; on = -1; paint(); } } catch { if (me === seq) { list = []; $('msg').textContent = 'El buscador de lugares no responde. Toca el mapa para elegir el punto.'; } } }, 450); });
+  inp.addEventListener('keydown', e => { if (box.hidden || !list.length) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { on = (on + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length; paint(); e.preventDefault(); } else if (e.key === 'Enter') { setPlace(k, list[Math.max(0, on)]); e.preventDefault(); } else if (e.key === 'Escape') box.hidden = true; });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) setPlace(k, list[b.dataset.i]); });
+  inp.addEventListener('blur', () => setTimeout(() => box.hidden = true, 200));
+}
+
+/* --- Calcular --- */
+async function go() {
+  const me = ++S.run, msg = t => { if (me === S.run) $('msg').textContent = t; }, step = t => { if (me !== S.run) throw 0; msg(t + '…'); };
+  if (S.from === null || S.to === null) {
+    for (const k of ['from', 'to']) if (!S[k] && $(k).value.trim()) try { const r = await geocode($(k).value.trim()); if (r[0]) { S[k] = r[0]; $(k).value = r[0].name; } } catch {}
+    if (!S.from || !S.to) { msg(`Elige ${!S.from ? 'el origen' : 'el destino'} en la lista o tocando el mapa.`); return; }
+  }
+  saveForm(); $('go').disabled = true;
+  try {
+    if (!S.stations.length) { step('Descargando estaciones y precios'); await loadStations(); if (!S.stations.length) throw new Error('Faltan los datos de estaciones. Mira el aviso de abajo.'); }
+    const round = cfg().trip === 'round', R = await findRoutes(S.from.p, S.to.p, round, step), legs = [...new Set(R.flatMap(r => [r.out, r.back]).filter(Boolean))];
+    for (let i = 0; i < legs.length; i++) { step(`Midiendo desvíos, ${i + 1} de ${legs.length}`); await detours(legs[i]); }
+    if (me !== S.run) return;
+    S.routes = R; msg(''); calc(true, true); if (innerWidth < 860) $('res').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { if (me === S.run) msg(e && e.message ? e.message : 'No se ha podido calcular. Prueba de nuevo.'); }
+  finally { if (me === S.run) $('go').disabled = false; }
+}
+
+/* --- Eventos --- */
+$('form').addEventListener('submit', e => { e.preventDefault(); go(); });
+let tick; $('form').addEventListener('input', e => { if (!e.target.id.startsWith('c-')) return; saveForm(); if (e.target.id === 'c-trip') $('roundBox').hidden = e.target.value !== 'round'; clearTimeout(tick); tick = setTimeout(() => { if (!S.routes.length) return; if (cfg().trip === 'round' && S.routes.some(r => !r.back)) go(); else calc(e.target.id === 'c-goal'); }, 250); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.r) select(+d.r);
+  else if (d.use) { $('c-use').value = d.use; $('c-g0').value = Math.round(Engine.range(cfg())); saveForm(); calc(); }
+  else if (d.pick) { const p = S.click; map.closePopup(); setPlace(d.pick, { name: `${p[0].toFixed(4)}, ${p[1].toFixed(4)}`, p }); }
+  else if (d.here) navigator.geolocation ? navigator.geolocation.getCurrentPosition(q => setPlace('from', { name: 'Mi posición', p: [q.coords.latitude, q.coords.longitude] }), () => { $('msg').textContent = 'No se ha podido leer tu posición.'; }) : 0;
+  else if (b.id === 'swap') { const a = S.from, z = S.to; setPlace('from', z); setPlace('to', a); }
+  else if (d.broken) { const s = S.stations.find(q => q.id === d.broken); if (!s) return; s.broken = !s.broken; if (s.broken) S.broken[s.id] = Date.now(); else delete S.broken[s.id]; store.set('broken', S.broken); if (map) map.closePopup(); if (S.routes.length) calc(); else drawStations(); }
+});
+$('file').addEventListener('change', async e => { try { const d = parseMiteco(JSON.parse(await e.target.files[0].text())); useStations(d); dbSet('miteco', d); $('fileBox').hidden = true; } catch { $('data').textContent = 'Ese archivo no tiene el formato del MITECO.'; } });
+new ResizeObserver(chart).observe($('chart'));
+
+/* --- Arranque --- */
+const F = store.get('form', null);
+if (F) { for (const k of FIELDS) if (F.f && F.f[k] != null) { const e = $('c-' + k); e.type === 'checkbox' ? e.checked = F.f[k] : e.value = F.f[k]; } S.from = F.from; S.to = F.to; }
+else S.from = { name: 'Madrid', p: [40.4168, -3.7038] };
+for (const k of ['from', 'to']) $(k).value = S[k] ? S[k].name : '';
+const t = new Date(Date.now() + 864e5), z = n => String(n).padStart(2, '0'); $('c-out').value = `${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())}T09:00`;
+$('roundBox').hidden = $('c-trip').value !== 'round';
+initMap(); drawRoutes(true); loadStations();
+}
+
+</script></body></html>
